@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "recontext"
+version = "0.1.0"
+description = "Connected context for reverse engineering, built on Relate by Neo4j"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = ["relate-db>=1.6,<2"]
+
+[project.scripts]
+recontext = "recontext.cli:main"
+
+[tool.setuptools]
+packages = ["recontext"]
