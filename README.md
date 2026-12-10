@@ -50,6 +50,10 @@ python demo.py
 `demo.py` indexes `sample_app/`, asks three questions, prints the evidence,
 and leaves a reusable `out/demo.rl` store behind.
 
+Prefer to watch first? [`docs/demo.mp4`](docs/demo.mp4) is a 75-second screen
+recording of the CLI: ingest, four questions, the evidence row, and the stored
+question history.
+
 Export the whole thing as one interactive page:
 
 ```powershell

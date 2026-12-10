@@ -1,8 +1,8 @@
 # Devpost submission copy
 
-> Published at <https://github.com/Drstone0007/relate-re-context>. Remaining:
-> record the 90-second demo and paste the fields into Devpost. Deadline:
-> Dec 12, 2026, 3:00am GMT+1.
+> Published at <https://github.com/Drstone0007/relate-re-context>, with the
+> walkthrough recorded at `docs/demo.mp4`. Remaining: paste these fields into
+> Devpost. Deadline: Dec 12, 2026, 3:00am GMT+1.
 
 ## Project name
 
@@ -116,7 +116,9 @@ Repository URL: `<add the public GitHub URL before submitting>`
 | Share code and documentation | README, tests, MIT license, one-file HTML export |
 | New project or extension | new project built for this hackathon |
 
-## 90-second demo script
+## Demo script
+
+The recording is at `docs/demo.mp4` (75 seconds, no narration, real CLI output).
 
 1. **0:00** Show the graph export. "This is a small Python app, seen as connected context: files, functions, secrets, endpoints, bytes written to disk."
 2. **0:10** Run `python -m recontext ask "Where does the API key end up?"` Show `APP_API_KEY -> token -> POST /login`.
