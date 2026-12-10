@@ -100,7 +100,7 @@ python -m recontext export out/graph.html
 
 Open `out/graph.html` in a browser.
 
-Repository contents: `README.md` for the data model and query examples, `tests/` for the checks, `LICENSE` (MIT).
+Repository contents: `README.md` for the data model and query examples, `tests/` for the checks, `docs/context.rl` for the committed Relate store, `docs/demo.mp4` for the walkthrough, `LICENSE` (MIT).
 
 Repository URL: `<add the public GitHub URL before submitting>`
 

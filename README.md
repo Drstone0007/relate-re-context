@@ -40,6 +40,28 @@ a CLI. The point is the shape of the graph and the queries it enables.
 
 ---
 
+## How it uses Relate
+
+- **Mode: single file.** The graph lives in one `docs/context.rl` file.
+  `relate.connect()` opens it in process, Cypher runs against it directly, and
+  the same file reopens on the next run with the questions still in it.
+- **Why this mode:** the point is context that travels with an agent. A file can
+  be copied, inspected, diffed and deleted like any other artifact, with no
+  server, no credentials and no import step.
+- **What the graph models:** files, symbols, literals, endpoints, behaviors, and
+  the edges that answer behavioral questions (`FLOWS_TO`, `CARRIED_BY`, `CALLS`,
+  `WRITES`, `DERIVED_FROM`), plus the agent's own questions with their answers.
+
+The store shipped in this repository is
+[`docs/context.rl`](docs/context.rl), generated from `sample_app/`. Rebuild it
+with:
+
+```powershell
+python -m recontext ingest sample_app --store docs/context.rl
+```
+
+---
+
 ## Quickstart
 
 ```powershell
