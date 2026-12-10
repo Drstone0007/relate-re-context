@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>recontext · sample_app</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #111a2e;
+    --line: #22304a;
+    --text: #e5edf8;
+    --muted: #8fa3bf;
+    --accent: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(circle at 20% 10%, #16223c 0%, var(--bg) 45%);
+    color: var(--text);
+    font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  header {
+    position: fixed; inset: 0 0 auto 0; z-index: 3;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 14px 18px;
+    background: linear-gradient(180deg, rgba(11,16,32,.96), rgba(11,16,32,.72));
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+  }
+  h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
+  .tag {
+    font-size: 11px; color: var(--accent); border: 1px solid #4a3a12;
+    background: #1d1709; padding: 2px 7px; border-radius: 999px;
+    text-transform: uppercase; letter-spacing: .8px;
+  }
+  .stats { color: var(--muted); font-size: 12px; }
+  .spacer { flex: 1 1 auto; }
+  input[type="search"] {
+    width: min(260px, 42vw); padding: 7px 10px;
+    color: var(--text); background: #0d1526;
+    border: 1px solid var(--line); border-radius: 8px; outline: none;
+  }
+  input[type="search"]:focus { border-color: #3b82f6; }
+  #legend {
+    position: fixed; left: 14px; bottom: 14px; z-index: 3;
+    display: flex; gap: 6px; flex-wrap: wrap; max-width: min(540px, 70vw);
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px;
+    background: rgba(17,26,46,.9);
+  }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  #graph { display: block; width: 100vw; height: 100vh; cursor: grab; }
+  #graph.dragging { cursor: grabbing; }
+  #tooltip {
+    position: fixed; z-index: 4; display: none; max-width: min(420px, 86vw);
+    padding: 10px 12px; border: 1px solid #2b3b58; border-radius: 10px;
+    background: rgba(9,14,27,.97); box-shadow: 0 18px 40px rgba(0,0,0,.45);
+    pointer-events: none;
+  }
+  .tt-title { font-weight: 650; overflow-wrap: anywhere; }
+  .tt-meta { color: var(--muted); font-size: 11px; margin: 2px 0 6px; text-transform: uppercase; letter-spacing: .7px; }
+  #tooltip pre {
+    margin: 0; max-height: 170px; overflow: auto; white-space: pre-wrap;
+    color: #c7d4e8; font: 11px/1.45 ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  footer {
+    position: fixed; right: 14px; bottom: 14px; z-index: 3;
+    color: #687b98; font-size: 11px; text-align: right;
+  }
+  @media (max-width: 700px) {
+    header { gap: 8px; padding: 10px 12px; }
+    .stats { width: 100%; order: 3; }
+    footer { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>recontext · sample_app</h1>
+  <span class="tag">Relate</span>
+  <span class="stats" id="stats"></span>
+  <span class="spacer"></span>
+  <label for="search" style="position:absolute;left:-9999px">Search nodes</label>
+  <input id="search" type="search" placeholder="Search nodes..." autocomplete="off">
+</header>
+<canvas id="graph" aria-label="Interactive graph of code context"></canvas>
+<div id="legend" aria-label="Node types"></div>
+<div id="tooltip" role="status"></div>
+<footer>drag to pan · wheel to zoom · hover to inspect · double-click to reset</footer>
+<script>
+const DATA = {"nodes": [{"id": "agent:re", "label": "Agent", "title": "re-agent", "props": {"description": "Answers source questions with connected evidence", "name": "re-agent", "uid": "agent:re"}}, {"id": "behavior:secret-read", "label": "Behavior", "title": "secret-read", "props": {"id": "secret-read", "label": "Reads a secret from the environment", "uid": "behavior:secret-read"}}, {"id": "behavior:secret-use", "label": "Behavior", "title": "secret-use", "props": {"id": "secret-use", "label": "Uses a secret obtained from a call", "uid": "behavior:secret-use"}}, {"id": "behavior:network-egress", "label": "Behavior", "title": "network-egress", "props": {"id": "network-egress", "label": "Sends an HTTP request", "uid": "behavior:network-egress"}}, {"id": "behavior:local-write", "label": "Behavior", "title": "local-write", "props": {"id": "local-write", "label": "Writes a local file", "uid": "behavior:local-write"}}, {"id": "file:auth.py", "label": "File", "title": "auth.py", "props": {"language": "python", "lines": 26, "path": "auth.py", "uid": "file:auth.py"}}, {"id": "file:config.py", "label": "File", "title": "config.py", "props": {"language": "python", "lines": 5, "path": "config.py", "uid": "file:config.py"}}, {"id": "file:main.py", "label": "File", "title": "main.py", "props": {"language": "python", "lines": 12, "path": "main.py", "uid": "file:main.py"}}, {"id": "file:sync.py", "label": "File", "title": "sync.py", "props": {"language": "python", "lines": 20, "path": "sync.py", "uid": "file:sync.py"}}, {"id": "sym:auth.load_api_key", "label": "Symbol", "title": "auth.load_api_key", "props": {"file": "auth.py", "kind": "function", "line": 7, "name": "auth.load_api_key", "uid": "sym:auth.load_api_key"}}, {"id": "sym:auth.login", "label": "Symbol", "title": "auth.login", "props": {"file": "auth.py", "kind": "function", "line": 13, "name": "auth.login", "uid": "sym:auth.login"}}, {"id": "lit:url:https://api.example.com", "label": "Literal", "title": "https://api.example.com", "props": {"kind": "url", "uid": "lit:url:https://api.example.com", "value": "https://api.example.com"}}, {"id": "sym:config.BASE_URL", "label": "Symbol", "title": "config.BASE_URL", "props": {"file": "config.py", "kind": "constant", "line": 2, "name": "config.BASE_URL", "uid": "sym:config.BASE_URL"}}, {"id": "lit:path:cache/session.json", "label": "Literal", "title": "cache/session.json", "props": {"kind": "path", "uid": "lit:path:cache/session.json", "value": "cache/session.json"}}, {"id": "sym:config.CACHE_PATH", "label": "Symbol", "title": "config.CACHE_PATH", "props": {"file": "config.py", "kind": "constant", "line": 4, "name": "config.CACHE_PATH", "uid": "sym:config.CACHE_PATH"}}, {"id": "lit:path:out/report.json", "label": "Literal", "title": "out/report.json", "props": {"kind": "path", "uid": "lit:path:out/report.json", "value": "out/report.json"}}, {"id": "sym:config.REPORT_PATH", "label": "Symbol", "title": "config.REPORT_PATH", "props": {"file": "config.py", "kind": "constant", "line": 5, "name": "config.REPORT_PATH", "uid": "sym:config.REPORT_PATH"}}, {"id": "sym:main.run", "label": "Symbol", "title": "main.run", "props": {"file": "main.py", "kind": "function", "line": 5, "name": "main.run", "uid": "sym:main.run"}}, {"id": "sym:sync.read_report", "label": "Symbol", "title": "sync.read_report", "props": {"file": "sync.py", "kind": "function", "line": 6, "name": "sync.read_report", "uid": "sym:sync.read_report"}}, {"id": "sym:sync.upload", "label": "Symbol", "title": "sync.upload", "props": {"file": "sync.py", "kind": "function", "line": 10, "name": "sync.upload", "uid": "sym:sync.upload"}}, {"id": "lit:env:APP_API_KEY", "label": "Literal", "title": "APP_API_KEY", "props": {"kind": "env", "uid": "lit:env:APP_API_KEY", "value": "APP_API_KEY"}}, {"id": "ev:auth.py:8:getenv", "label": "Evidence", "title": "os.getenv(\"APP_API_KEY\")", "props": {"file": "auth.py", "kind": "getenv", "line": 8, "snippet": "os.getenv(\"APP_API_KEY\")", "uid": "ev:auth.py:8:getenv"}}, {"id": "endpoint:POST:https://api.example.com/login", "label": "Endpoint", "title": "https://api.example.com/login", "props": {"method": "POST", "uid": "endpoint:POST:https://api.example.com/login", "url": "https://api.example.com/login"}}, {"id": "ev:auth.py:16:http-request", "label": "Evidence", "title": "request.Request( BASE_URL + \"/login\", data=payload, headers={\"Content-Type\": \"application/json\", \"X-App-Token\": api_key}, method=\"POST\", )", "props": {"file": "auth.py", "kind": "http-request", "line": 16, "snippet": "request.Request( BASE_URL + \"/login\", data=payload, headers={\"Content-Type\": \"application/json\", \"X-App-Token\": api_key}, method=\"POST\", )", "uid": "ev:auth.py:16:http-request"}}, {"id": "ev:auth.py:24:file-write", "label": "Evidence", "title": "open(CACHE_PATH, \"w\", encoding=\"utf-8\")", "props": {"file": "auth.py", "kind": "file-write", "line": 24, "snippet": "open(CACHE_PATH, \"w\", encoding=\"utf-8\")", "uid": "ev:auth.py:24:file-write"}}, {"id": "lit:json:user", "label": "Literal", "title": "user", "props": {"kind": "json-key", "uid": "lit:json:user", "value": "user"}}, {"id": "lit:json:token", "label": "Literal", "title": "token", "props": {"kind": "json-key", "uid": "lit:json:token", "value": "token"}}, {"id": "endpoint:POST:https://api.example.com/upload", "label": "Endpoint", "title": "https://api.example.com/upload", "props": {"method": "POST", "uid": "endpoint:POST:https://api.example.com/upload", "url": "https://api.example.com/upload"}}, {"id": "ev:sync.py:13:http-request", "label": "Evidence", "title": "request.Request( BASE_URL + \"/upload\", data=payload, headers={\"Content-Type\": \"application/json\"}, method=\"POST\", )", "props": {"file": "sync.py", "kind": "http-request", "line": 13, "snippet": "request.Request( BASE_URL + \"/upload\", data=payload, headers={\"Content-Type\": \"application/json\"}, method=\"POST\", )", "uid": "ev:sync.py:13:http-request"}}, {"id": "lit:json:session", "label": "Literal", "title": "session", "props": {"kind": "json-key", "uid": "lit:json:session", "value": "session"}}, {"id": "lit:json:report", "label": "Literal", "title": "report", "props": {"kind": "json-key", "uid": "lit:json:report", "value": "report"}}, {"id": "q:e5bde21d872a", "label": "Question", "title": "Which function reads a secret and sends it over the network?", "props": {"answer": "auth.login sends to POST https://api.example.com/login (secret path: auth.login -> auth.load_api_key)", "created": "2026-12-10T10:56:14.184496+00:00", "id": "q:e5bde21d872a", "kind": "readers", "text": "Which function reads a secret and sends it over the network?", "uid": "q:e5bde21d872a"}}, {"id": "q:d40f4736196d", "label": "Question", "title": "What happens if I change load_api_key?", "props": {"answer": "Changing auth.load_api_key affects: auth.login (1 hop), main.run (2 hops)", "created": "2026-12-10T10:56:14.736500+00:00", "id": "q:d40f4736196d", "kind": "impact", "text": "What happens if I change load_api_key?", "uid": "q:d40f4736196d"}}, {"id": "q:ab1c30290f14", "label": "Question", "title": "Where is the token cached?", "props": {"answer": "auth.login writes cache/session.json (path from config.CACHE_PATH)", "created": "2026-12-10T10:58:11.332611+00:00", "id": "q:ab1c30290f14", "kind": "writes", "text": "Where is the token cached?", "uid": "q:ab1c30290f14"}}], "links": [{"source": "behavior:secret-read", "target": "lit:env:APP_API_KEY", "type": "INVOLVES"}, {"source": "behavior:secret-use", "target": "lit:env:APP_API_KEY", "type": "INVOLVES"}, {"source": "behavior:network-egress", "target": "endpoint:POST:https://api.example.com/upload", "type": "INVOLVES"}, {"source": "behavior:network-egress", "target": "endpoint:POST:https://api.example.com/login", "type": "INVOLVES"}, {"source": "behavior:local-write", "target": "lit:path:cache/session.json", "type": "INVOLVES"}, {"source": "file:auth.py", "target": "sym:auth.login", "type": "DEFINES"}, {"source": "file:auth.py", "target": "sym:auth.load_api_key", "type": "DEFINES"}, {"source": "file:auth.py", "target": "file:config.py", "type": "IMPORTS"}, {"source": "file:config.py", "target": "sym:config.REPORT_PATH", "type": "DEFINES"}, {"source": "file:config.py", "target": "sym:config.CACHE_PATH", "type": "DEFINES"}, {"source": "file:config.py", "target": "sym:config.BASE_URL", "type": "DEFINES"}, {"source": "file:main.py", "target": "sym:main.run", "type": "DEFINES"}, {"source": "file:main.py", "target": "file:sync.py", "type": "IMPORTS"}, {"source": "file:main.py", "target": "file:auth.py", "type": "IMPORTS"}, {"source": "file:sync.py", "target": "sym:sync.upload", "type": "DEFINES"}, {"source": "file:sync.py", "target": "sym:sync.read_report", "type": "DEFINES"}, {"source": "file:sync.py", "target": "file:config.py", "type": "IMPORTS"}, {"source": "sym:auth.load_api_key", "target": "lit:env:APP_API_KEY", "type": "USES"}, {"source": "sym:auth.load_api_key", "target": "ev:auth.py:8:getenv", "type": "HAS_EVIDENCE"}, {"source": "sym:auth.load_api_key", "target": "behavior:secret-read", "type": "EXHIBITS"}, {"source": "sym:auth.login", "target": "sym:auth.load_api_key", "type": "CALLS"}, {"source": "sym:auth.login", "target": "endpoint:POST:https://api.example.com/login", "type": "TARGETS"}, {"source": "sym:auth.login", "target": "behavior:secret-use", "type": "EXHIBITS"}, {"source": "sym:auth.login", "target": "behavior:local-write", "type": "EXHIBITS"}, {"source": "sym:auth.login", "target": "behavior:network-egress", "type": "EXHIBITS"}, {"source": "sym:auth.login", "target": "ev:auth.py:24:file-write", "type": "HAS_EVIDENCE"}, {"source": "sym:auth.login", "target": "ev:auth.py:16:http-request", "type": "HAS_EVIDENCE"}, {"source": "sym:auth.login", "target": "lit:path:cache/session.json", "type": "WRITES"}, {"source": "sym:auth.login", "target": "lit:env:APP_API_KEY", "type": "USES"}, {"source": "sym:config.BASE_URL", "target": "lit:url:https://api.example.com", "type": "USES"}, {"source": "sym:config.CACHE_PATH", "target": "lit:path:cache/session.json", "type": "USES"}, {"source": "sym:config.REPORT_PATH", "target": "lit:path:out/report.json", "type": "USES"}, {"source": "sym:main.run", "target": "sym:sync.upload", "type": "CALLS"}, {"source": "sym:main.run", "target": "sym:auth.login", "type": "CALLS"}, {"source": "sym:sync.upload", "target": "sym:sync.read_report", "type": "CALLS"}, {"source": "sym:sync.upload", "target": "endpoint:POST:https://api.example.com/upload", "type": "TARGETS"}, {"source": "sym:sync.upload", "target": "behavior:network-egress", "type": "EXHIBITS"}, {"source": "sym:sync.upload", "target": "ev:sync.py:13:http-request", "type": "HAS_EVIDENCE"}, {"source": "lit:env:APP_API_KEY", "target": "lit:json:token", "type": "FLOWS_TO"}, {"source": "ev:auth.py:8:getenv", "target": "behavior:secret-read", "type": "SUPPORTS"}, {"source": "endpoint:POST:https://api.example.com/login", "target": "lit:url:https://api.example.com", "type": "DERIVED_FROM"}, {"source": "ev:auth.py:16:http-request", "target": "behavior:network-egress", "type": "SUPPORTS"}, {"source": "ev:auth.py:24:file-write", "target": "behavior:local-write", "type": "SUPPORTS"}, {"source": "lit:json:user", "target": "endpoint:POST:https://api.example.com/login", "type": "CARRIED_BY"}, {"source": "lit:json:token", "target": "endpoint:POST:https://api.example.com/login", "type": "CARRIED_BY"}, {"source": "endpoint:POST:https://api.example.com/upload", "target": "lit:url:https://api.example.com", "type": "DERIVED_FROM"}, {"source": "ev:sync.py:13:http-request", "target": "behavior:network-egress", "type": "SUPPORTS"}, {"source": "lit:json:session", "target": "endpoint:POST:https://api.example.com/upload", "type": "CARRIED_BY"}, {"source": "lit:json:report", "target": "endpoint:POST:https://api.example.com/upload", "type": "CARRIED_BY"}, {"source": "q:e5bde21d872a", "target": "agent:re", "type": "ASKED_BY"}, {"source": "q:e5bde21d872a", "target": "behavior:network-egress", "type": "RESOLVED_BY"}, {"source": "q:e5bde21d872a", "target": "behavior:secret-read", "type": "RESOLVED_BY"}, {"source": "q:d40f4736196d", "target": "agent:re", "type": "ASKED_BY"}, {"source": "q:ab1c30290f14", "target": "agent:re", "type": "ASKED_BY"}, {"source": "q:ab1c30290f14", "target": "behavior:local-write", "type": "RESOLVED_BY"}, {"source": "q:ab1c30290f14", "target": "behavior:network-egress", "type": "RESOLVED_BY"}, {"source": "q:ab1c30290f14", "target": "behavior:secret-read", "type": "RESOLVED_BY"}]};
+const LEGEND = [{"label": "Agent", "color": "#22d3ee"}, {"label": "Behavior", "color": "#a78bfa"}, {"label": "Endpoint", "color": "#f472b6"}, {"label": "Evidence", "color": "#94a3b8"}, {"label": "File", "color": "#60a5fa"}, {"label": "Literal", "color": "#fbbf24"}, {"label": "Question", "color": "#fb7185"}, {"label": "Symbol", "color": "#34d399"}];
+const PALETTE = {"Agent": "#22d3ee", "Behavior": "#a78bfa", "Endpoint": "#f472b6", "Evidence": "#94a3b8", "File": "#60a5fa", "Literal": "#fbbf24", "Question": "#fb7185", "Symbol": "#34d399"};
+const EDGE_COLORS = {"CALLS": "#64748b", "FLOWS_TO": "#fbbf24", "CARRIED_BY": "#f472b6", "WRITES": "#34d399", "TARGETS": "#f472b6", "IMPORTS": "#475569", "HAS_EVIDENCE": "#94a3b8", "SUPPORTS": "#94a3b8", "DEFINES": "#334155", "USES": "#475569", "INVOLVES": "#6d28d9", "DERIVED_FROM": "#475569", "ASKED_BY": "#fb7185", "RESOLVED_BY": "#fb7185"};
+
+const canvas = document.getElementById('graph');
+const ctx = canvas.getContext('2d');
+const tooltip = document.getElementById('tooltip');
+const stats = document.getElementById('stats');
+const search = document.getElementById('search');
+const legend = document.getElementById('legend');
+
+const nodes = DATA.nodes.map((node) => ({
+  ...node,
+  x: (Math.random() - 0.5) * 520,
+  y: (Math.random() - 0.5) * 360,
+  vx: 0, vy: 0, r: 6
+}));
+const byId = new Map(nodes.map((node) => [node.id, node]));
+const links = DATA.links.filter((link) => byId.has(link.source) && byId.has(link.target));
+const degree = new Map(nodes.map((node) => [node.id, 0]));
+for (const link of links) {
+  degree.set(link.source, (degree.get(link.source) || 0) + 1);
+  degree.set(link.target, (degree.get(link.target) || 0) + 1);
+}
+for (const node of nodes) {
+  node.r = 5 + Math.min(9, Math.sqrt(degree.get(node.id) || 0) * 2.2);
+  node.hay = `${node.title} ${node.label} ${node.id} ${JSON.stringify(node.props)}`.toLowerCase();
+}
+
+stats.textContent = `${nodes.length} nodes · ${links.length} relationships`;
+legend.innerHTML = '';
+for (const item of LEGEND) {
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  dot.style.background = item.color;
+  chip.append(dot, document.createTextNode(item.label));
+  legend.append(chip);
+}
+
+let view = { x: 0, y: 0, k: 1 };
+let hovered = null;
+let pinned = null;
+let dragging = null;
+let panning = null;
+let query = '';
+let w = 0, h = 0, dpr = 1;
+const CORE = new Set(['File', 'Symbol', 'Endpoint', 'Behavior', 'Question', 'Agent']);
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  w = canvas.clientWidth;
+  h = canvas.clientHeight;
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  if (!view.x && !view.y) {
+    view.x = w / 2;
+    view.y = h / 2;
+  }
+}
+window.addEventListener('resize', resize);
+resize();
+
+function world(px, py) {
+  return { x: (px - view.x) / view.k, y: (py - view.y) / view.k };
+}
+
+function step() {
+  for (const link of links) {
+    const a = byId.get(link.source);
+    const b = byId.get(link.target);
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
+    let dist = Math.hypot(dx, dy) || 0.01;
+    const force = (dist - 105) * 0.0022;
+    dx = dx / dist * force;
+    dy = dy / dist * force;
+    a.vx += dx; a.vy += dy;
+    b.vx -= dx; b.vy -= dy;
+  }
+  for (let i = 0; i < nodes.length; i += 1) {
+    const a = nodes[i];
+    for (let j = i + 1; j < nodes.length; j += 1) {
+      const b = nodes[j];
+      let dx = b.x - a.x;
+      let dy = b.y - a.y;
+      const dist2 = dx * dx + dy * dy || 0.01;
+      const dist = Math.sqrt(dist2);
+      if (dist > 420) continue;
+      const force = Math.min(38, 1650 / dist2) / dist;
+      dx *= force; dy *= force;
+      a.vx -= dx; a.vy -= dy;
+      b.vx += dx; b.vy += dy;
+    }
+  }
+  for (const node of nodes) {
+    node.vx -= node.x * 0.00055;
+    node.vy -= node.y * 0.00055;
+    node.vx *= 0.86;
+    node.vy *= 0.86;
+    if (node !== dragging) {
+      node.x += Math.max(-14, Math.min(14, node.vx));
+      node.y += Math.max(-14, Math.min(14, node.vy));
+    }
+  }
+}
+
+function neighborsOf(node) {
+  const out = new Set([node.id]);
+  for (const link of links) {
+    if (link.source === node.id) out.add(link.target);
+    if (link.target === node.id) out.add(link.source);
+  }
+  return out;
+}
+
+function matches(node) {
+  if (!query) return true;
+  return node.hay.includes(query);
+}
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(view.x, view.y);
+  ctx.scale(view.k, view.k);
+
+  const focus = hovered || pinned;
+  const near = focus ? neighborsOf(focus) : null;
+
+  for (const link of links) {
+    const a = byId.get(link.source);
+    const b = byId.get(link.target);
+    const active = query && (matches(a) || matches(b));
+    const lit = focus && (a.id === focus.id || b.id === focus.id);
+    ctx.globalAlpha = lit ? 0.95 : (focus || query) ? (active ? 0.4 : 0.07) : 0.34;
+    ctx.strokeStyle = EDGE_COLORS[link.type] || '#475569';
+    ctx.lineWidth = (lit ? 2.2 : 1.1) / view.k;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+
+  for (const node of nodes) {
+    const active = matches(node);
+    const lit = !focus || near.has(node.id);
+    ctx.globalAlpha = (focus || query) ? (lit ? (active ? 1 : 0.16) : 0.08) : 1;
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, node.r, 0, Math.PI * 2);
+    ctx.fillStyle = PALETTE[node.label] || '#cbd5e1';
+    ctx.fill();
+    ctx.lineWidth = (node === focus || node === pinned ? 2.4 : 1) / view.k;
+    ctx.strokeStyle = node === focus ? '#ffffff' : 'rgba(255,255,255,.42)';
+    ctx.stroke();
+
+    if (CORE.has(node.label) || node === focus || (focus && near.has(node.id)) || (query && active && node.label !== 'Evidence')) {
+      const text = node.title.length > 30 ? `${node.title.slice(0, 29)}…` : node.title;
+      ctx.font = '11px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.lineWidth = 3 / view.k;
+      ctx.strokeStyle = 'rgba(11,16,32,.92)';
+      ctx.strokeText(text, node.x, node.y + node.r + 3);
+      ctx.fillStyle = '#c9d6e8';
+      ctx.fillText(text, node.x, node.y + node.r + 3);
+    }
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+
+function frame() {
+  step();
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function findNode(px, py) {
+  const point = world(px, py);
+  for (let i = nodes.length - 1; i >= 0; i -= 1) {
+    const node = nodes[i];
+    if (Math.hypot(node.x - point.x, node.y - point.y) <= node.r + 5) return node;
+  }
+  return null;
+}
+
+function showTooltip(node, px, py) {
+  tooltip.replaceChildren();
+  const title = document.createElement('div');
+  title.className = 'tt-title';
+  title.textContent = node.title;
+  const meta = document.createElement('div');
+  meta.className = 'tt-meta';
+  meta.textContent = `${node.label} · ${node.id}`;
+  const pre = document.createElement('pre');
+  pre.textContent = JSON.stringify(node.props, null, 2).slice(0, 900);
+  tooltip.append(title, meta, pre);
+  tooltip.style.display = 'block';
+  const width = Math.min(420, window.innerWidth * 0.86);
+  const left = Math.min(px + 16, window.innerWidth - width - 12);
+  const top = Math.min(py + 16, window.innerHeight - 220);
+  tooltip.style.left = `${Math.max(12, left)}px`;
+  tooltip.style.top = `${Math.max(64, top)}px`;
+}
+
+canvas.addEventListener('mousemove', (event) => {
+  const rect = canvas.getBoundingClientRect();
+  const px = event.clientX - rect.left;
+  const py = event.clientY - rect.top;
+  if (dragging) {
+    const point = world(px, py);
+    dragging.x = point.x;
+    dragging.y = point.y;
+    dragging.vx = 0;
+    dragging.vy = 0;
+    showTooltip(dragging, px, py);
+    return;
+  }
+  if (panning) {
+    view.x += px - panning.x;
+    view.y += py - panning.y;
+    panning = { x: px, y: py };
+    return;
+  }
+  hovered = findNode(px, py);
+  if (hovered) {
+    showTooltip(hovered, px, py);
+  } else if (pinned) {
+    showTooltip(pinned, px, py);
+  } else {
+    tooltip.style.display = 'none';
+  }
+});
+
+canvas.addEventListener('mousedown', (event) => {
+  const rect = canvas.getBoundingClientRect();
+  const px = event.clientX - rect.left;
+  const py = event.clientY - rect.top;
+  const node = findNode(px, py);
+  if (node) {
+    dragging = node;
+    pinned = node;
+    canvas.classList.add('dragging');
+  } else {
+    panning = { x: px, y: py };
+    pinned = null;
+  }
+});
+
+window.addEventListener('mouseup', () => {
+  dragging = null;
+  panning = null;
+  canvas.classList.remove('dragging');
+});
+
+canvas.addEventListener('wheel', (event) => {
+  event.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const px = event.clientX - rect.left;
+  const py = event.clientY - rect.top;
+  const before = world(px, py);
+  const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+  view.k = Math.max(0.28, Math.min(3.2, view.k * factor));
+  view.x = px - before.x * view.k;
+  view.y = py - before.y * view.k;
+}, { passive: false });
+
+canvas.addEventListener('dblclick', () => {
+  view = { x: w / 2, y: h / 2, k: 1 };
+  pinned = null;
+  hovered = null;
+  tooltip.style.display = 'none';
+});
+
+search.addEventListener('input', () => {
+  query = search.value.trim().toLowerCase();
+});
+
+canvas.addEventListener('mouseleave', () => {
+  hovered = null;
+  if (!pinned) tooltip.style.display = 'none';
+});
+</script>
+</body>
+</html>

@@ -216,6 +216,10 @@ click to pin it, and use the search box to isolate a term such as `token`.
 
 No external libraries, fonts or network calls. It works from `file://`.
 
+The sample graph is already exported at [`docs/demo-graph.html`](docs/demo-graph.html),
+and published at
+<https://drstone0007.github.io/relate-re-context/demo-graph.html>.
+
 ---
 
 ## Checks

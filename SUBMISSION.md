@@ -1,7 +1,7 @@
 # Devpost submission copy
 
-> Before submitting: publish this folder to a public repository, add the URL
-> below, record the 90-second demo, and paste the fields into Devpost. Deadline:
+> Published at <https://github.com/Drstone0007/relate-re-context>. Remaining:
+> record the 90-second demo and paste the fields into Devpost. Deadline:
 > Dec 12, 2026, 3:00am GMT+1.
 
 ## Project name
